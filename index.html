@@ -112,7 +112,8 @@
             resultDiv.style.display = 'none';
 
             try {
-                const response = await fetch(`http://localhost:3000/api/ruc/${ruc}`);
+                const originalUrl = `https://srienlinea.sri.gob.ec/sri-catastro-sujeto-servicio-internet/rest/ConsolidadoContribuyente/obtenerPorNumerosRuc?ruc=${ruc}`;
+                const response = await fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(originalUrl)}`);
                 if (!response.ok) throw new Error('Error en la consulta');
 
                 const data = await response.json();
