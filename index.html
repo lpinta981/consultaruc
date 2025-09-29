@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Consulta de RUC - SRI Ecuador</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f4;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input[type="text"] {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        button {
+            width: 100%;
+            padding: 10px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+        #result {
+            margin-top: 20px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background-color: #f9f9f9;
+        }
+        .result-item {
+            margin-bottom: 10px;
+        }
+        .result-label {
+            font-weight: bold;
+            color: #555;
+        }
+        .result-value {
+            color: #333;
+        }
+        #status {
+            text-align: center;
+            margin-top: 10px;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Consulta de RUC</h1>
+        <div class="form-group">
+            <label for="ruc">Número de RUC (13 dígitos):</label>
+            <input type="text" id="ruc" maxlength="13" pattern="[0-9]{13}" placeholder="Ingrese el RUC">
+        </div>
+        <button id="searchBtn" disabled>Consultar</button>
+        <div id="status"></div>
+        <div id="result" style="display: none;">
+            <h2>Información del Contribuyente</h2>
+            <div id="resultContent"></div>
+        </div>
+    </div>
+
+    <script>
+        const rucInput = document.getElementById('ruc');
+        const searchBtn = document.getElementById('searchBtn');
+        const statusDiv = document.getElementById('status');
+        const resultDiv = document.getElementById('result');
+        const resultContent = document.getElementById('resultContent');
+
+        rucInput.addEventListener('input', function() {
+            const value = this.value.replace(/\D/g, '');
+            this.value = value;
+            searchBtn.disabled = value.length !== 13;
+        });
+
+        searchBtn.addEventListener('click', async function() {
+            const ruc = rucInput.value;
+            if (ruc.length !== 13) return;
+
+            statusDiv.textContent = 'Consultando...';
+            resultDiv.style.display = 'none';
+
+            try {
+                const response = await fetch(`http://localhost:3000/api/ruc/${ruc}`);
+                if (!response.ok) throw new Error('Error en la consulta');
+
+                const data = await response.json();
+                if (data.length === 0) {
+                    statusDiv.textContent = 'No se encontraron datos para este RUC.';
+                    return;
+                }
+
+                const contribuyente = data[0];
+                displayResult(contribuyente);
+                statusDiv.textContent = '';
+                resultDiv.style.display = 'block';
+            } catch (error) {
+                statusDiv.textContent = 'Error al consultar la API.';
+                console.error(error);
+            }
+        });
+
+        function displayResult(data) {
+            const fields = [
+                { label: 'Número de RUC', key: 'numeroRuc' },
+                { label: 'Razón Social', key: 'razonSocial' },
+                { label: 'Estado del Contribuyente', key: 'estadoContribuyenteRuc' },
+                { label: 'Actividad Económica Principal', key: 'actividadEconomicaPrincipal' },
+                { label: 'Tipo de Contribuyente', key: 'tipoContribuyente' },
+                { label: 'Régimen', key: 'regimen' },
+                { label: 'Categoría', key: 'categoria' },
+                { label: 'Obligado a Llevar Contabilidad', key: 'obligadoLlevarContabilidad' },
+                { label: 'Agente de Retención', key: 'agenteRetencion' },
+                { label: 'Contribuyente Especial', key: 'contribuyenteEspecial' },
+                { label: 'Fecha de Inicio de Actividades', key: 'informacionFechasContribuyente.fechaInicioActividades' },
+                { label: 'Contribuyente Fantasma', key: 'contribuyenteFantasma' },
+                { label: 'Transacciones Inexistentes', key: 'transaccionesInexistente' }
+            ];
+
+            resultContent.innerHTML = fields.map(field => {
+                let value = data;
+                const keys = field.key.split('.');
+                for (const key of keys) {
+                    value = value ? value[key] : null;
+                }
+                value = value || 'No disponible';
+                if (field.key.includes('fecha') && value !== 'No disponible') {
+                    value = new Date(value).toLocaleDateString('es-ES');
+                }
+                return `<div class="result-item"><span class="result-label">${field.label}:</span> <span class="result-value">${value}</span></div>`;
+            }).join('');
+        }
+    </script>
+</body>
+</html>
